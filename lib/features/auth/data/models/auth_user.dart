@@ -1,0 +1,31 @@
+class AuthUser {
+  final String id;
+  final String name;
+  final String email;
+  final String role;
+
+  const AuthUser({
+    required this.id,
+    required this.name,
+    required this.email,
+    required this.role,
+  });
+
+  factory AuthUser.fromMap(Map<String, dynamic> map) {
+    return AuthUser(
+      id: map['id'] as String,
+      name: map['name'] as String,
+      email: map['email'] as String,
+      role: map['role'] as String,
+    );
+  }
+
+  Map<String, dynamic> toMap() {
+    return {
+      'id': id,
+      'name': name,
+      'email': email,
+      'role': role,
+    };
+  }
+}
