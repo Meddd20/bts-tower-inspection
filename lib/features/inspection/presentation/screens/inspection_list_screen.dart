@@ -12,10 +12,13 @@ class InspectionListScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(inspectionNotifierProvider);
     final inspectionsAsync = ref.watch(inspectionsProvider);
     final inspections = inspectionsAsync.value ?? [];
     final authState = ref.watch(authProvider);
     final selectedFilter = ref.watch(filterProvider);
+
+    final callToAction = ref.watch(inspectionCallToActionProvider);
 
     return Scaffold(
       backgroundColor: const Color(0xFFF1EFE8),
@@ -24,6 +27,8 @@ class InspectionListScreen extends ConsumerWidget {
           children: [
             _Header(
               userName: authState.user?.name ?? "",
+              callToAction: callToAction.text,
+              callToActionColor: callToAction.color,
             ),
             _StatsSummary(
               assigned: inspections.where((i) => i.status == "assigned").length,
@@ -66,7 +71,7 @@ class InspectionListScreen extends ConsumerWidget {
                         return _InspectionCard(
                           inspection: filtered[index],
                           onTap: () {
-                            context.go("/inspection/${inspections[index].id}");
+                            context.push("/inspection/${inspections[index].id}");
                           },
                         );
                       },
@@ -87,7 +92,9 @@ class InspectionListScreen extends ConsumerWidget {
 
 class _Header extends StatelessWidget {
   final String userName;
-  const _Header({required this.userName});
+  final String callToAction;
+  final Color callToActionColor;
+  const _Header({required this.userName, required this.callToAction, required this.callToActionColor});
 
   @override
   Widget build(BuildContext context) {
@@ -107,9 +114,9 @@ class _Header extends StatelessWidget {
                   color: Color(0xFF2C2C2A),
                 ),
               ),
-              const Text(
-                '2 inspections due today',
-                style: TextStyle(fontSize: 12, color: Color(0xFF5F5E5A)),
+              Text(
+                callToAction,
+                style: TextStyle(fontSize: 12, color: callToActionColor),
               ),
             ],
           ),
@@ -224,36 +231,39 @@ class _FilterChips extends StatelessWidget {
       'completed': 'Done',
     };
 
-    return SizedBox(
-      height: 36,
-      child: ListView.separated(
-        padding: const EdgeInsets.symmetric(horizontal: 14),
-        scrollDirection: Axis.horizontal,
-        itemCount: filters.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 6),
-        itemBuilder: (context, i) {
-          final filter = filters[i];
-          final isActive = selected == filter;
-          return GestureDetector(
-            onTap: () => onSelected(filter),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-              decoration: BoxDecoration(
-                color: isActive ? const Color(0xFF185FA5) : Colors.white,
-                borderRadius: BorderRadius.circular(20),
-                border: isActive ? null : Border.all(color: const Color(0xFFD3D1C7), width: 0.5),
-              ),
-              child: Text(
-                labels[filter]!,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
-                  color: isActive ? Colors.white : const Color(0xFF5F5E5A),
+    return Padding(
+      padding: const EdgeInsets.all(8.0),
+      child: SizedBox(
+        height: 30,
+        child: ListView.separated(
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          scrollDirection: Axis.horizontal,
+          itemCount: filters.length,
+          separatorBuilder: (_, __) => const SizedBox(width: 6),
+          itemBuilder: (context, i) {
+            final filter = filters[i];
+            final isActive = selected == filter;
+            return GestureDetector(
+              onTap: () => onSelected(filter),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                decoration: BoxDecoration(
+                  color: isActive ? const Color(0xFF185FA5) : Colors.white,
+                  borderRadius: BorderRadius.circular(20),
+                  border: isActive ? null : Border.all(color: const Color(0xFFD3D1C7), width: 0.5),
+                ),
+                child: Text(
+                  labels[filter]!,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                    color: isActive ? Colors.white : const Color(0xFF5F5E5A),
+                  ),
                 ),
               ),
-            ),
-          );
-        },
+            );
+          },
+        ),
       ),
     );
   }

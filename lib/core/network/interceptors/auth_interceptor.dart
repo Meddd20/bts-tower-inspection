@@ -14,8 +14,6 @@ class AuthInterceptor extends Interceptor {
       options.headers["Authorization"] = "Bearer $token";
     }
     handler.next(options);
-
-    super.onRequest(options, handler);
   }
 
   @override
@@ -24,6 +22,5 @@ class AuthInterceptor extends Interceptor {
       await _storage.delete(key: "auth_token");
     }
     handler.next(err);
-    super.onError(err, handler);
   }
 }

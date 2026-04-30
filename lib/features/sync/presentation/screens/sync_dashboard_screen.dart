@@ -86,7 +86,7 @@ class SyncDashboardScreen extends ConsumerWidget {
           ],
         ),
       ),
-      bottomNavigationBar: const AppBottomNav(currentIndex: 0),
+      bottomNavigationBar: const AppBottomNav(currentIndex: 2),
     );
   }
 }

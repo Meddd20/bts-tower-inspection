@@ -30,119 +30,122 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     return Scaffold(
       backgroundColor: const Color(0xFFF1EFE8),
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const SizedBox(height: 48),
+        child: GestureDetector(
+          onTap: () => FocusScope.of(context).unfocus(),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const SizedBox(height: 48),
 
-              Container(
-                width: 56,
-                height: 56,
-                decoration: BoxDecoration(
-                  color: const Color(0xFF185FA5),
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: const Icon(Icons.verified_outlined, color: Colors.white, size: 28),
-              ),
-              const SizedBox(height: 20),
-              const Text(
-                'Welcome back',
-                style: TextStyle(
-                  fontSize: 26,
-                  fontWeight: FontWeight.w500,
-                  color: Color(0xFF2C2C2A),
-                ),
-              ),
-              const SizedBox(height: 6),
-              const Text(
-                'Sign in to continue your field inspection work',
-                style: TextStyle(
-                  fontSize: 14,
-                  color: Color(0xFF5F5E5A),
-                  height: 1.5,
-                ),
-              ),
-              const SizedBox(height: 40),
-
-              if (authState.error != null) _ErrorBox(message: authState.error ?? ""),
-
-              // — Email field —
-              _FieldLabel(label: 'Email'),
-              const SizedBox(height: 7),
-              _InputField(
-                controller: _emailController,
-                placeholder: 'your@email.com',
-                keyboardType: TextInputType.emailAddress,
-              ),
-              const SizedBox(height: 14),
-
-              // — Password field —
-              _FieldLabel(label: 'Password'),
-              const SizedBox(height: 7),
-              _InputField(
-                controller: _passwordController,
-                placeholder: 'Enter your password',
-                obscureText: _obscurePassword,
-                suffixIcon: GestureDetector(
-                  onTap: () {
-                    setState(() => _obscurePassword = !_obscurePassword);
-                  },
-                  child: Icon(
-                    _obscurePassword ? Icons.visibility_outlined : Icons.visibility_off_outlined,
-                    color: const Color(0xFF888780),
-                    size: 20,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 28),
-
-              SizedBox(
-                width: double.infinity,
-                child: _LoginButton(
-                  isLoading: authState.isLoading,
-                  onPressed: () {
-                    ref.read(authProvider.notifier).login(_emailController.text.trim(), _passwordController.text);
-                  },
-                ),
-              ),
-
-              const SizedBox(height: 32),
-
-              // — Footer badge —
-              Center(
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                Container(
+                  width: 56,
+                  height: 56,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFEAF3DE),
-                    borderRadius: BorderRadius.circular(20),
+                    color: const Color(0xFF185FA5),
+                    borderRadius: BorderRadius.circular(16),
                   ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        width: 6,
-                        height: 6,
-                        decoration: const BoxDecoration(
-                          color: Color(0xFF3B6D11),
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      const Text(
-                        'Technician access only',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w500,
-                          color: Color(0xFF27500A),
-                        ),
-                      ),
-                    ],
+                  child: const Icon(Icons.verified_outlined, color: Colors.white, size: 28),
+                ),
+                const SizedBox(height: 20),
+                const Text(
+                  'Welcome back',
+                  style: TextStyle(
+                    fontSize: 26,
+                    fontWeight: FontWeight.w500,
+                    color: Color(0xFF2C2C2A),
                   ),
                 ),
-              ),
-            ],
+                const SizedBox(height: 6),
+                const Text(
+                  'Sign in to continue your field inspection work',
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: Color(0xFF5F5E5A),
+                    height: 1.5,
+                  ),
+                ),
+                const SizedBox(height: 40),
+
+                if (authState.error != null) _ErrorBox(message: authState.error ?? ""),
+
+                // — Email field —
+                _FieldLabel(label: 'Email'),
+                const SizedBox(height: 7),
+                _InputField(
+                  controller: _emailController,
+                  placeholder: 'your@email.com',
+                  keyboardType: TextInputType.emailAddress,
+                ),
+                const SizedBox(height: 14),
+
+                // — Password field —
+                _FieldLabel(label: 'Password'),
+                const SizedBox(height: 7),
+                _InputField(
+                  controller: _passwordController,
+                  placeholder: 'Enter your password',
+                  obscureText: _obscurePassword,
+                  suffixIcon: GestureDetector(
+                    onTap: () {
+                      setState(() => _obscurePassword = !_obscurePassword);
+                    },
+                    child: Icon(
+                      _obscurePassword ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+                      color: const Color(0xFF888780),
+                      size: 20,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 28),
+
+                SizedBox(
+                  width: double.infinity,
+                  child: _LoginButton(
+                    isLoading: authState.isLoading,
+                    onPressed: () {
+                      ref.read(authProvider.notifier).login(_emailController.text.trim(), _passwordController.text);
+                    },
+                  ),
+                ),
+
+                const SizedBox(height: 32),
+
+                // — Footer badge —
+                Center(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFEAF3DE),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 6,
+                          height: 6,
+                          decoration: const BoxDecoration(
+                            color: Color(0xFF3B6D11),
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        const Text(
+                          'Technician access only',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
+                            color: Color(0xFF27500A),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

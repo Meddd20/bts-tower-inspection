@@ -24,7 +24,9 @@ class AppBottomNav extends StatelessWidget {
                 icon: Icons.grid_view_rounded,
                 label: 'Inspections',
                 isActive: currentIndex == 0,
-                onTap: () {},
+                onTap: () {
+                  context.go("/home");
+                },
               ),
               _NavItem(
                 icon: Icons.location_on_outlined,

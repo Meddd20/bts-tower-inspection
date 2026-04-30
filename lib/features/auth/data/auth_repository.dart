@@ -49,7 +49,7 @@ class AuthRepository {
   Future<AuthUser?> getCurrentUser() async {
     final id = await _storage.read(key: "user_id");
     final name = await _storage.read(key: "user_name");
-    final email = await _storage.read(key: "email");
+    final email = await _storage.read(key: "user_email");
 
     if (id == null || name == null || email == null) return null;
 

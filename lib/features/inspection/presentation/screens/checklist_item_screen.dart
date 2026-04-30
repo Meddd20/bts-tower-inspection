@@ -31,11 +31,28 @@ class _ChecklistItemScreenState extends ConsumerState<ChecklistItemScreen> {
   final _notesController = TextEditingController();
   final _picker = ImagePicker();
   Position? _position;
+  bool _initialized = false;
+  String? _originalStatus;
+  String _originalNotes = '';
 
   @override
   void initState() {
     super.initState();
     _captureGPS();
+  }
+
+  void _initializeFromItem(InspectionItemData item) {
+    if (_initialized) return;
+    _initialized = true;
+    _originalStatus = item.statusResult;
+    _originalNotes = item.notes ?? '';
+    if (item.statusResult != null) {
+      ref.read(checklistItemProvider(widget.itemId).notifier).selectStatus(item.statusResult!);
+    }
+    if (_originalNotes.isNotEmpty) {
+      setState(() => _notesController.text = _originalNotes);
+      ref.read(checklistItemProvider(widget.itemId).notifier).updateNotes(_originalNotes);
+    }
   }
 
   @override
@@ -46,25 +63,57 @@ class _ChecklistItemScreenState extends ConsumerState<ChecklistItemScreen> {
 
   Future<void> _captureGPS() async {
     try {
-      final permission = await Geolocator.checkPermission();
+      LocationPermission permission = await Geolocator.checkPermission();
       if (permission == LocationPermission.denied) {
-        await Geolocator.requestPermission();
+        permission = await Geolocator.requestPermission();
+      }
+      if (permission == LocationPermission.denied || permission == LocationPermission.deniedForever) {
+        return;
       }
       final position = await Geolocator.getCurrentPosition();
       setState(() => _position = position);
-
       ref.read(inspectionItemRepositoryProvider).startItem(widget.itemId, position.latitude, position.longitude);
     } catch (_) {}
+  }
+
+  Future<void> _deletePhoto(Photo photo) async {
+    await ref.read(photoRepositoryProvider).softDeletePhoto(photo.id);
+    if (!mounted) return;
+
+    bool undone = false;
+    final controller = ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: const Text('Foto dihapus'),
+        action: SnackBarAction(
+          label: 'Undo',
+          onPressed: () {
+            undone = true;
+            ref.read(photoRepositoryProvider).restorePhoto(photo);
+          },
+        ),
+        duration: const Duration(seconds: 4),
+      ),
+    );
+
+    await controller.closed;
+    if (!undone) {
+      final file = File(photo.localPath);
+      if (await file.exists()) await file.delete();
+    }
   }
 
   Future<void> _pickPhoto() async {
     final photos = ref.read(itemPhotosProvider(widget.itemId)).value ?? [];
     if (photos.length >= 3) return;
 
-    final file = await _picker.pickImage(
-      source: ImageSource.camera,
-      imageQuality: 80,
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (_) => const _PhotoSourceSheet(),
     );
+    if (source == null) return;
+
+    final file = await _picker.pickImage(source: source, imageQuality: 80);
     if (file == null) return;
 
     try {
@@ -74,7 +123,7 @@ class _ChecklistItemScreenState extends ConsumerState<ChecklistItemScreen> {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Terjadi kesalahan, coba lagi')));
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Terjadi kesalahan, coba lagi')));
     }
   }
 
@@ -93,12 +142,18 @@ class _ChecklistItemScreenState extends ConsumerState<ChecklistItemScreen> {
       currentItem = null;
     }
 
+    if (!_initialized && currentItem != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _initializeFromItem(currentItem!));
+    }
+
+    final hasChanges = itemState.selectedStatus != _originalStatus || _notesController.text != _originalNotes;
+
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
 
-        if (itemState.selectedStatus != null || _notesController.text.isNotEmpty) {
+        if (hasChanges) {
           showDialog(
             context: context,
             builder: (_) => AlertDialog(
@@ -167,6 +222,7 @@ class _ChecklistItemScreenState extends ConsumerState<ChecklistItemScreen> {
                     _PhotosSection(
                       photos: photoAsync.value ?? [],
                       onAdd: _pickPhoto,
+                      onDelete: _deletePhoto,
                     ),
                     const SizedBox(height: 16),
 
@@ -176,6 +232,7 @@ class _ChecklistItemScreenState extends ConsumerState<ChecklistItemScreen> {
                     // Buttons
                     _ActionButtons(
                       isLoading: itemState.isLoading,
+                      hasChanges: hasChanges,
                       onSave: () async {
                         await ref.read(checklistItemProvider(widget.itemId).notifier).submit(
                             itemId: widget.itemId, latitude: _position?.latitude, longitude: _position?.longitude);
@@ -186,11 +243,12 @@ class _ChecklistItemScreenState extends ConsumerState<ChecklistItemScreen> {
                       },
                       onNext: () {
                         if (widget.itemIndex + 1 < widget.totalItems) {
-                          context
-                              .go("/inspection/${widget.inspectionId}/item/${items[widget.itemIndex + 1].id}", extra: {
-                            "itemIndex": widget.itemIndex + 1,
-                            "totalItems": widget.totalItems,
-                          });
+                          context.pushReplacement(
+                              "/inspection/${widget.inspectionId}/item/${items[widget.itemIndex + 1].id}",
+                              extra: {
+                                "itemIndex": widget.itemIndex + 1,
+                                "totalItems": widget.totalItems,
+                              });
                         } else {
                           context.pop();
                         }
@@ -470,10 +528,12 @@ class _NotesField extends StatelessWidget {
 class _PhotosSection extends StatelessWidget {
   final List<Photo> photos;
   final VoidCallback onAdd;
+  final ValueChanged<Photo> onDelete;
 
   const _PhotosSection({
     required this.photos,
     required this.onAdd,
+    required this.onDelete,
   });
 
   @override
@@ -530,12 +590,34 @@ class _PhotosSection extends StatelessWidget {
                     padding: const EdgeInsets.only(left: 8),
                     child: AspectRatio(
                       aspectRatio: 1,
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(10),
-                        child: Image.file(
-                          File(photo.localPath),
-                          fit: BoxFit.cover,
-                        ),
+                      child: Stack(
+                        children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(10),
+                            child: Image.file(
+                              File(photo.localPath),
+                              fit: BoxFit.cover,
+                              width: double.infinity,
+                              height: double.infinity,
+                            ),
+                          ),
+                          Positioned(
+                            top: 4,
+                            right: 4,
+                            child: GestureDetector(
+                              onTap: () => onDelete(photo),
+                              child: Container(
+                                width: 20,
+                                height: 20,
+                                decoration: BoxDecoration(
+                                  color: Colors.black.withValues(alpha: 0.55),
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const Icon(Icons.close_rounded, size: 13, color: Colors.white),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
@@ -570,6 +652,94 @@ class _PhotosSection extends StatelessWidget {
   }
 }
 
+// ─── Photo source sheet ───────────────────────────────────────
+
+class _PhotoSourceSheet extends StatelessWidget {
+  const _PhotoSourceSheet();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Center(
+            child: Container(
+              width: 36,
+              height: 4,
+              margin: const EdgeInsets.only(bottom: 16),
+              decoration: BoxDecoration(
+                color: const Color(0xFFD3D1C7),
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+          ),
+          const Text(
+            'Pilih sumber foto',
+            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: Color(0xFF2C2C2A)),
+          ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Expanded(
+                child: _SourceOption(
+                  icon: Icons.camera_alt_outlined,
+                  label: 'Kamera',
+                  onTap: () => Navigator.of(context).pop(ImageSource.camera),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _SourceOption(
+                  icon: Icons.photo_library_outlined,
+                  label: 'Galeri',
+                  onTap: () => Navigator.of(context).pop(ImageSource.gallery),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SourceOption extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  const _SourceOption({required this.icon, required this.label, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 16),
+        decoration: BoxDecoration(
+          color: const Color(0xFFF1EFE8),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: const Color(0xFFD3D1C7), width: 0.5),
+        ),
+        child: Column(
+          children: [
+            Icon(icon, size: 24, color: const Color(0xFF185FA5)),
+            const SizedBox(height: 6),
+            Text(label, style: const TextStyle(fontSize: 13, color: Color(0xFF2C2C2A))),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 // ─── Error box ────────────────────────────────────────────────
 
 class _ErrorBox extends StatelessWidget {
@@ -599,11 +769,13 @@ class _ErrorBox extends StatelessWidget {
 
 class _ActionButtons extends StatelessWidget {
   final bool isLoading;
+  final bool hasChanges;
   final VoidCallback onSave;
   final VoidCallback onNext;
 
   const _ActionButtons({
     required this.isLoading,
+    required this.hasChanges,
     required this.onSave,
     required this.onNext,
   });
@@ -617,14 +789,15 @@ class _ActionButtons extends StatelessWidget {
             duration: const Duration(milliseconds: 150),
             height: 48,
             decoration: BoxDecoration(
-              color: const Color(0xFF185FA5),
+              color:
+                  (!hasChanges || isLoading) ? const Color(0xFF185FA5).withValues(alpha: 0.4) : const Color(0xFF185FA5),
               borderRadius: BorderRadius.circular(12),
             ),
             child: Material(
               color: Colors.transparent,
               child: InkWell(
                 borderRadius: BorderRadius.circular(12),
-                onTap: isLoading ? null : onSave,
+                onTap: (isLoading || !hasChanges) ? null : onSave,
                 child: Center(
                   child: isLoading
                       ? const SizedBox(

@@ -43,4 +43,7 @@ class SyncQueueDao extends DatabaseAccessor<AppDatabase> with _$SyncQueueDaoMixi
             t.status.equals("done") &
             t.processedAt.isSmallerOrEqualValue(DateTime.now().subtract(const Duration(days: 7)))))
       .go();
+
+  Future<void> resetStuckProcessing() => (update(syncQueue)..where((t) => t.status.equals("processing")))
+      .write(const SyncQueueCompanion(status: Value("pending")));
 }

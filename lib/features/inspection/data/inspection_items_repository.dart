@@ -10,6 +10,12 @@ class InspectionItemsRepository {
 
   Future<Map<String, int>> getProgress(String inspectionId) => _db.inspectionItemDao.getProgress(inspectionId);
 
+  Stream<Map<String, int>> watchProgress(String inspectionId) =>
+      _db.inspectionItemDao.watchInspectionId(inspectionId).map((items) => {
+            "total": items.length,
+            "completed": items.where((i) => i.statusResult != null).length,
+          });
+
   Future<void> submitItemResult(String itemId,
       {required String statusResult, String? notes, double? latitude, double? longitude}) async {
     await _db.inspectionItemDao.updateResult(

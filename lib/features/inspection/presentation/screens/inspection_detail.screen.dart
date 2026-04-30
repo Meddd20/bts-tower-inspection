@@ -1,3 +1,5 @@
+import 'package:bts_tower_inspection/core/providers/core_providers.dart';
+import 'package:bts_tower_inspection/features/auth/presentation/providers/auth_provider.dart';
 import 'package:bts_tower_inspection/features/inspection/data/inspection_repository.dart';
 import 'package:bts_tower_inspection/features/inspection/presentation/providers/checklist_provider.dart';
 import 'package:flutter/material.dart';
@@ -21,7 +23,7 @@ class _InspectionDetailScreenState extends ConsumerState<InspectionDetailScreen>
     super.initState();
     // initState jalan sebelum widget masuk ke widget tree. Riverpod butuh widget sudah ada di tree dulu baru bisa provide ref yang valid.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref.read(inspectionNotifierProvider.notifier).fetchDetail(widget.inspectionId);
+      ref.read(inspectionNotifierProvider.notifier).fetchDetail(widget.inspectionId).catchError((_) {});
     });
   }
 
@@ -29,7 +31,12 @@ class _InspectionDetailScreenState extends ConsumerState<InspectionDetailScreen>
   Widget build(BuildContext context) {
     final inspectionAsync = ref.watch(inspectionDetailProvider(widget.inspectionId));
     final itemsAsync = ref.watch(inspectionItemsProvider(widget.inspectionId));
+    final items = itemsAsync.value ?? [];
     final progressAsync = ref.watch(inspectionProgressProvider(widget.inspectionId));
+    final authState = ref.watch(authProvider);
+    final technicianName = authState.user?.name ?? "Technician";
+    final photosAsync = ref.watch(inspectionPhotosProvider(widget.inspectionId));
+    final photos = photosAsync.value ?? [];
 
     return Scaffold(
       backgroundColor: const Color(0xFFF1EFE8),
@@ -45,7 +52,13 @@ class _InspectionDetailScreenState extends ConsumerState<InspectionDetailScreen>
             }
             return Column(
               children: [
-                _AppBar(inspection: inspection),
+                _AppBar(
+                  inspection: inspection,
+                  generatePdf: () {
+                    ref.read(pdfServiceProvoider).generateAndShare(
+                        inspection: inspection, items: items, photos: photos, technicianName: technicianName);
+                  },
+                ),
                 Expanded(
                   child: itemsAsync.when(
                     loading: () => const Center(
@@ -57,7 +70,7 @@ class _InspectionDetailScreenState extends ConsumerState<InspectionDetailScreen>
                       items: items,
                       progress: progressAsync.value,
                       onItemTap: (item) {
-                        context.go("/inspection/${widget.inspectionId}/item/${item.id}", extra: {
+                        context.push("/inspection/${widget.inspectionId}/item/${item.id}", extra: {
                           'itemIndex': items.indexOf(item),
                           'totalItems': items.length,
                         });
@@ -88,7 +101,8 @@ class _InspectionDetailScreenState extends ConsumerState<InspectionDetailScreen>
 
 class _AppBar extends StatelessWidget {
   final Inspection inspection;
-  const _AppBar({required this.inspection});
+  final void Function() generatePdf;
+  const _AppBar({required this.inspection, required this.generatePdf});
 
   @override
   Widget build(BuildContext context) {
@@ -111,31 +125,48 @@ class _AppBar extends StatelessWidget {
           ),
           const SizedBox(width: 10),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            child: Row(
               children: [
-                Text(
-                  inspection.title,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w500,
-                    color: Color(0xFF2C2C2A),
-                  ),
-                  overflow: TextOverflow.ellipsis,
-                ),
-                if (inspection.locationName != null)
-                  Text(
-                    inspection.locationName!,
-                    style: const TextStyle(
-                      fontSize: 11,
-                      color: Color(0xFF5F5E5A),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      inspection.title,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w500,
+                        color: Color(0xFF2C2C2A),
+                      ),
+                      overflow: TextOverflow.ellipsis,
                     ),
-                  ),
+                    if (inspection.locationName != null)
+                      Text(
+                        inspection.locationName!,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: Color(0xFF5F5E5A),
+                        ),
+                      ),
+                  ],
+                ),
               ],
             ),
           ),
           const SizedBox(width: 8),
           _StatusBadge(status: inspection.status),
+          const SizedBox(width: 8),
+          GestureDetector(
+            onTap: generatePdf,
+            child: Container(
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(
+                color: const Color(0xFF185FA5),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: const Icon(Icons.file_download_outlined, color: Colors.white, size: 18),
+            ),
+          )
         ],
       ),
     );

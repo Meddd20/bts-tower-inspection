@@ -1,6 +1,7 @@
 import 'package:bts_tower_inspection/core/database/app_database.dart';
 import 'package:bts_tower_inspection/features/inspection/data/inspection_service.dart';
 import 'package:drift/drift.dart';
+import 'package:flutter/foundation.dart';
 
 class InspectionRepository {
   final AppDatabase _db;
@@ -19,18 +20,22 @@ class InspectionRepository {
   Future<void> fetchAll() async {
     final raw = await _service.getAll();
 
-    await _db.transaction(() async {
-      for (final map in raw) {
-        await _db.inspectionDao.upsert(_inspectionCompanionFromMap(map));
+    try {
+      await _db.transaction(() async {
+        for (final map in raw) {
+          await _db.inspectionDao.upsert(_inspectionCompanionFromMap(map));
 
-        final items = map["items"] as List<dynamic>?;
-        if (items != null) {
+          final items = map['items'] as List<dynamic>? ?? [];
           for (final item in items) {
-            await _db.inspectionItemDao.upsert(_itemCompanionFromMap(item as Map<String, dynamic>));
+            await _db.inspectionItemDao.upsert(
+              _itemCompanionFromMap(item as Map<String, dynamic>),
+            );
           }
         }
-      }
-    });
+      });
+    } catch (e) {
+      debugPrint('transaction error: $e');
+    }
   }
 
   Future<void> fetchDetail(String id) async {
@@ -135,17 +140,19 @@ class InspectionRepository {
   }
 
   InspectionItemCompanion _itemCompanionFromMap(Map<String, dynamic> map) {
+    final statusResult = map['status_result'] as String?;
+    final notes = map['notes'] as String?;
     return InspectionItemCompanion(
       id: Value(map['id'] as String),
       inspectionId: Value(map['inspection_id'] as String),
       label: Value(map['label'] as String),
       sortOrder: Value(map['sort_order'] as int? ?? 0),
-      statusResult: Value(map['status_result'] as String?),
-      notes: Value(map['notes'] as String?),
+      statusResult: statusResult != null ? Value(statusResult) : const Value.absent(),
+      notes: notes != null ? Value(notes) : const Value.absent(),
       latitude: Value((map['latitude'] as num?)?.toDouble()),
       longitude: Value((map['longitude'] as num?)?.toDouble()),
       completedAt: Value(map['completed_at'] != null ? DateTime.parse(map['completed_at'] as String) : null),
-      createdAt: Value(DateTime.parse(map['created_at'] as String)),
+      createdAt: Value(map['created_at'] != null ? DateTime.parse(map['created_at'] as String) : DateTime.now()),
       updatedAt: Value(DateTime.parse(map['updated_at'] as String)),
     );
   }

@@ -14,6 +14,8 @@ class SyncEngine {
     for (final queue in syncQueue) {
       _processQueue(queue);
     }
+
+    await _db.syncQueueDao.deleteOldDone();
   }
 
   Future<void> _processQueue(SyncQueueData queue) async {
@@ -40,5 +42,9 @@ class SyncEngine {
   Future<void> _syncUpdateItem(SyncQueueData queue) async {
     final payload = jsonDecode(queue.payload) as Map<String, dynamic>;
     await _service.sync(payload);
+  }
+
+  Future<void> initialized() async {
+    await _db.syncQueueDao.resetStuckProcessing();
   }
 }

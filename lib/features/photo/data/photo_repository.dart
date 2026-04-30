@@ -16,6 +16,8 @@ class PhotoRepository {
 
   Future<List<Photo>> getPendingUploads() => _db.photoDao.getPendingUploads();
 
+  Future<List<Photo>> getByInspectionId(String inspectionId) => _db.photoDao.getByInspectionId(inspectionId);
+
   Future<void> addPhoto(String itemId, String localPath, int currentCount) async {
     if (currentCount >= 3) throw PhotoLimitException();
 
@@ -53,12 +55,21 @@ class PhotoRepository {
 
   Future<void> deletePhoto(String photoId, String localPath) async {
     await _db.photoDao.deletePhoto(photoId);
-
-    final file = await File(localPath).exists();
-    if (file) {
-      await File(localPath).delete();
-    }
+    final file = File(localPath);
+    if (await file.exists()) await file.delete();
   }
+
+  Future<void> softDeletePhoto(String photoId) => _db.photoDao.deletePhoto(photoId);
+
+  Future<void> restorePhoto(Photo photo) => _db.photoDao.insertPhoto(PhotosCompanion(
+        id: Value(photo.id),
+        itemId: Value(photo.itemId),
+        localPath: Value(photo.localPath),
+        compressedSized: Value(photo.compressedSized),
+        uploadStatus: Value(photo.uploadStatus),
+        sortOrder: Value(photo.sortOrder),
+        createdAt: Value(photo.createdAt),
+      ));
 
   Future<void> updateUploadStatus(String photoId, String status, {String? remoteUrl, int? progress}) async {
     await _db.photoDao.updateUploadStatus(photoId, status, remoteUrl: remoteUrl, progress: progress);

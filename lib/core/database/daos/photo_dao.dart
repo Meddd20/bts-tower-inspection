@@ -26,6 +26,21 @@ class PhotoDao extends DatabaseAccessor<AppDatabase> with _$PhotoDaoMixin {
     return pending.fold<int>(0, (sum, p) => sum + p.compressedSized);
   }
 
+  Future<List<Photo>> getByInspectionId(String inspectionId) async {
+    final itemIds = await (selectOnly(photos)
+          ..addColumns([inspectionItem.id])
+          ..where(inspectionItem.inspectionId.equals(inspectionId)))
+        .map((row) => row.read(inspectionItem.id)!)
+        .get();
+
+    if (itemIds.isEmpty) return [];
+
+    return (select(photos)
+          ..where((p) => p.itemId.isIn(itemIds))
+          ..orderBy([(p) => OrderingTerm.asc(p.sortOrder)]))
+        .get();
+  }
+
   Future<void> insertPhoto(PhotosCompanion data) => into(photos).insert(data);
 
   Future<void> upsertRemote(Map<String, dynamic> map) => into(photos).insertOnConflictUpdate(PhotosCompanion(
